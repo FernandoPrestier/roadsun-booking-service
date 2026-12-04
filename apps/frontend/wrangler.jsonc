@@ -1,0 +1,8 @@
+{
+    "name": "roadsun-booking-service-front",
+    "compatibility_date": "2026-12-04",
+    "assets": {
+        "directory": "./dist/roadsun-frontend/browser",
+        "not_found_handling": "single-page-application",
+    },
+}
