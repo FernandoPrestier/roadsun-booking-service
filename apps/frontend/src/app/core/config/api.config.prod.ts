@@ -1,3 +1,3 @@
 export const environment = {
-    apiUrl: 'https://onrender.com/api',
+    apiUrl: 'https://roadsun-booking-service.onrender.com/api/auth/login',
 };
