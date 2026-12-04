@@ -1,0 +1,36 @@
+<div
+    [class]="containerClasses()"
+    [attr.role]="variant() === 'error' ? 'alert' : 'status'"
+>
+    <div class="flex items-start gap-3">
+        <app-icon
+            [name]="iconName()"
+            size="md"
+            [customClass]="'mt-0.5 ' + iconColorClass()"
+        />
+        <div class="min-w-0 flex-1 text-sm">
+            @if (title(); as heading) {
+                <p class="font-semibold">{{ heading }}</p>
+            }
+            @if (message(); as text) {
+                <p [class.mt-0.5]="!!title()">
+                    {{ text }}
+                </p>
+            }
+            <ng-content />
+        </div>
+        @if (dismissible()) {
+            <button
+                type="button"
+                class="inline-flex rounded-md p-1 opacity-70 transition hover:bg-black/5 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500"
+                aria-label="Cerrar aviso"
+                (click)="dismissed.emit()"
+            >
+                <app-icon
+                    name="x"
+                    size="sm"
+                />
+            </button>
+        }
+    </div>
+</div>

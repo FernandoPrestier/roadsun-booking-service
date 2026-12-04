@@ -1,0 +1,230 @@
+<app-dashboard-layout-template
+    title="Mis citas ROADSUN"
+    subtitle="Consulta el estado de tus citas, historial de cambios y recordatorios"
+>
+    <div
+        headerActions
+        class="flex items-center gap-2"
+    >
+        <app-button
+            variant="secondary"
+            iconLeft="refresh"
+            [loading]="loading()"
+            (clicked)="loadAppointments()"
+        >
+            Actualizar
+        </app-button>
+        <a routerLink="/customer/book">
+            <app-button
+                variant="primary"
+                iconLeft="plus"
+            >
+                Nueva cita
+            </app-button>
+        </a>
+    </div>
+
+    <div class="space-y-4">
+        @if (feedbackMessage(); as msg) {
+            <app-alert-banner
+                variant="success"
+                [message]="msg"
+                [dismissible]="true"
+                (dismissed)="feedbackMessage.set(null)"
+            />
+        }
+
+        @if (errorMessage(); as err) {
+            <app-alert-banner
+                variant="error"
+                [message]="err"
+                [dismissible]="true"
+                (dismissed)="errorMessage.set(null)"
+            />
+        }
+
+        @if (loading() && appointments().length === 0) {
+            <div
+                class="flex items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white p-12 text-sm text-slate-600"
+            >
+                <app-spinner size="md" />
+                <span>Cargando tus citas...</span>
+            </div>
+        } @else if (appointments().length === 0) {
+            <div
+                class="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center"
+            >
+                <p class="text-base font-semibold text-slate-900">
+                    Aún no tienes citas registradas
+                </p>
+                <p class="mt-1 text-sm text-slate-600">
+                    Agenda tu primera visita de servicio en cualquiera
+                    de nuestras agencias ROADSUN.
+                </p>
+                <div class="mt-4 flex justify-center">
+                    <a routerLink="/customer/book">
+                        <app-button
+                            variant="primary"
+                            iconLeft="plus"
+                        >
+                            Agendar cita
+                        </app-button>
+                    </a>
+                </div>
+            </div>
+        } @else {
+            <div
+                class="grid gap-6"
+                [class.lg:grid-cols-12]="!!selectedDetail()"
+            >
+                <div
+                    class="space-y-3"
+                    [class.lg:col-span-7]="!!selectedDetail()"
+                >
+                    @for (appt of appointments(); track appt.id) {
+                        <article
+                            class="rounded-2xl border bg-white p-5 shadow-sm transition"
+                            [class]="
+                                selectedDetail()?.id === appt.id
+                                    ? 'border-slate-900 ring-2 ring-slate-900/10'
+                                    : 'border-slate-200'
+                            "
+                        >
+                            <div
+                                class="flex flex-wrap items-start justify-between gap-3"
+                            >
+                                <div class="space-y-1">
+                                    <div
+                                        class="flex flex-wrap items-center gap-2"
+                                    >
+                                        <h2
+                                            class="text-base font-semibold text-slate-900"
+                                        >
+                                            {{
+                                                appt.serviceNameSnapshot
+                                            }}
+                                        </h2>
+                                        <app-badge
+                                            [status]="appt.status"
+                                        />
+                                    </div>
+                                    <p
+                                        class="flex items-center gap-1.5 text-sm text-slate-600"
+                                    >
+                                        <app-icon
+                                            name="building"
+                                            size="xs"
+                                        />
+                                        <span>{{
+                                            appt.agency?.name ??
+                                                'Agencia ROADSUN'
+                                        }}</span>
+                                    </p>
+                                </div>
+
+                                <div
+                                    class="flex flex-wrap items-center gap-2"
+                                >
+                                    <app-button
+                                        variant="secondary"
+                                        size="sm"
+                                        iconLeft="history"
+                                        (clicked)="openDetail(appt)"
+                                    >
+                                        Detalle
+                                    </app-button>
+                                    @if (canCancel(appt)) {
+                                        <app-button
+                                            variant="danger"
+                                            size="sm"
+                                            iconLeft="x"
+                                            (clicked)="
+                                                openCancelModal(appt)
+                                            "
+                                        >
+                                            Cancelar
+                                        </app-button>
+                                    }
+                                </div>
+                            </div>
+
+                            <div
+                                class="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-slate-100 pt-3 text-xs text-slate-600"
+                            >
+                                <span
+                                    class="inline-flex items-center gap-1.5"
+                                >
+                                    <app-icon
+                                        name="calendar"
+                                        size="xs"
+                                    />
+                                    <span>{{
+                                        formatDateTime(appt.startAt)
+                                    }}</span>
+                                </span>
+                                <span
+                                    class="inline-flex items-center gap-1.5"
+                                >
+                                    <app-icon
+                                        name="clock"
+                                        size="xs"
+                                    />
+                                    <span
+                                        >{{
+                                            appt.durationMinutes
+                                        }}
+                                        min</span
+                                    >
+                                </span>
+                                @if (appt.vehicle; as vehicle) {
+                                    <span
+                                        class="inline-flex items-center gap-1.5"
+                                    >
+                                        <app-icon
+                                            name="car"
+                                            size="xs"
+                                        />
+                                        <span>
+                                            {{ vehicle.brand.name }}
+                                            {{ vehicle.model.name }}
+                                            ({{ vehicle.year.year }})
+                                            @if (
+                                                vehicle.licensePlate
+                                            ) {
+                                                ·
+                                                {{
+                                                    vehicle.licensePlate
+                                                }}
+                                            }
+                                        </span>
+                                    </span>
+                                }
+                            </div>
+                        </article>
+                    }
+                </div>
+
+                @if (selectedDetail(); as detail) {
+                    <div class="lg:col-span-5">
+                        <app-appointment-detail-panel
+                            [appointment]="detail"
+                            [loading]="loadingDetail()"
+                            [closable]="true"
+                            (closed)="selectedDetail.set(null)"
+                        />
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    @if (cancellingTarget(); as target) {
+        <app-cancel-modal
+            [appointment]="target"
+            [submitting]="cancelling()"
+            [errorMessage]="cancelError()"
+            (confirmed)="confirmCancel($event)"
+            (closed)="closeCancelModal()"
+        />
+    }
+</app-dashboard-layout-template>

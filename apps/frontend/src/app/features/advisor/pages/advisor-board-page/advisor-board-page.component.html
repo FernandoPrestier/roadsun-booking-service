@@ -1,0 +1,319 @@
+<app-dashboard-layout-template
+    title="Tablero de citas — Asesor ROADSUN"
+    subtitle="Aprueba, reprograma, cancela y audita las citas autorizadas de tu agencia"
+>
+    <div
+        headerActions
+        class="flex flex-wrap items-center gap-2"
+    >
+        <app-button
+            variant="secondary"
+            iconLeft="bell"
+            [loading]="runningWorker()"
+            (clicked)="runWorker()"
+        >
+            Procesar recordatorios / taller
+        </app-button>
+        <app-button
+            variant="primary"
+            iconLeft="refresh"
+            [loading]="loading()"
+            (clicked)="loadAppointments()"
+        >
+            Actualizar tablero
+        </app-button>
+    </div>
+
+    <div class="space-y-5">
+        @if (feedbackMessage(); as msg) {
+            <app-alert-banner
+                variant="success"
+                [message]="msg"
+                [dismissible]="true"
+                (dismissed)="feedbackMessage.set(null)"
+            />
+        }
+
+        @if (errorMessage(); as err) {
+            <app-alert-banner
+                variant="error"
+                [message]="err"
+                [dismissible]="true"
+                (dismissed)="errorMessage.set(null)"
+            />
+        }
+
+        <!-- Status filter pills -->
+        <div
+            class="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm"
+            role="group"
+            aria-label="Filtrar citas por estado"
+        >
+            @for (filter of filterOptions; track filter.value) {
+                <button
+                    type="button"
+                    (click)="activeFilter.set(filter.value)"
+                    class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition"
+                    [class]="
+                        activeFilter() === filter.value
+                            ? 'bg-slate-900 text-white'
+                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    "
+                >
+                    <span>{{ filter.label }}</span>
+                    <span
+                        class="rounded-full px-1.5 py-0.5 text-[11px]"
+                        [class]="
+                            activeFilter() === filter.value
+                                ? 'bg-white/20 text-white'
+                                : 'bg-white text-slate-600'
+                        "
+                    >
+                        {{ countByFilter(filter.value) }}
+                    </span>
+                </button>
+            }
+        </div>
+
+        @if (loading() && appointments().length === 0) {
+            <div
+                class="flex items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white p-12 text-sm text-slate-600"
+            >
+                <app-spinner size="md" />
+                <span>Cargando citas de tu agencia ROADSUN...</span>
+            </div>
+        } @else if (filteredAppointments().length === 0) {
+            <div
+                class="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center"
+            >
+                <p class="text-base font-semibold text-slate-900">
+                    No hay citas en este estado
+                </p>
+                <p class="mt-1 text-sm text-slate-600">
+                    Prueba seleccionando otro filtro o actualiza el
+                    tablero.
+                </p>
+            </div>
+        } @else {
+            <div
+                class="grid gap-6"
+                [class.lg:grid-cols-12]="!!selectedDetail()"
+            >
+                <div
+                    class="space-y-3"
+                    [class.lg:col-span-7]="!!selectedDetail()"
+                >
+                    @for (
+                        appt of filteredAppointments();
+                        track appt.id
+                    ) {
+                        <article
+                            class="rounded-2xl border bg-white p-5 shadow-sm transition"
+                            [class]="
+                                selectedDetail()?.id === appt.id
+                                    ? 'border-slate-900 ring-2 ring-slate-900/10'
+                                    : 'border-slate-200'
+                            "
+                        >
+                            <div
+                                class="flex flex-wrap items-start justify-between gap-3"
+                            >
+                                <div class="space-y-1">
+                                    <div
+                                        class="flex flex-wrap items-center gap-2"
+                                    >
+                                        <h2
+                                            class="text-base font-semibold text-slate-900"
+                                        >
+                                            {{
+                                                appt.serviceNameSnapshot
+                                            }}
+                                        </h2>
+                                        <app-badge
+                                            [status]="appt.status"
+                                        />
+                                    </div>
+                                    @if (appt.customer; as customer) {
+                                        <p
+                                            class="flex items-center gap-1.5 text-sm text-slate-700"
+                                        >
+                                            <app-icon
+                                                name="user"
+                                                size="xs"
+                                            />
+                                            <span
+                                                class="font-medium"
+                                                >{{
+                                                    customer.name
+                                                }}</span
+                                            >
+                                            <span
+                                                class="text-slate-400"
+                                            >
+                                                ·
+                                            </span>
+                                            <span
+                                                class="text-xs text-slate-500"
+                                            >
+                                                {{ customer.email }}
+                                            </span>
+                                        </p>
+                                    }
+                                </div>
+
+                                <div
+                                    class="flex flex-wrap items-center gap-2"
+                                >
+                                    @if (canApprove(appt)) {
+                                        <app-button
+                                            variant="primary"
+                                            size="sm"
+                                            iconLeft="check"
+                                            [loading]="
+                                                approvingId() ===
+                                                appt.id
+                                            "
+                                            (clicked)="approve(appt)"
+                                        >
+                                            Aprobar
+                                        </app-button>
+                                    }
+
+                                    @if (canMutate(appt)) {
+                                        <app-button
+                                            variant="secondary"
+                                            size="sm"
+                                            iconLeft="calendar"
+                                            (clicked)="
+                                                openReschedule(appt)
+                                            "
+                                        >
+                                            Reprogramar
+                                        </app-button>
+                                        <app-button
+                                            variant="danger"
+                                            size="sm"
+                                            iconLeft="x"
+                                            (clicked)="
+                                                openCancel(appt)
+                                            "
+                                        >
+                                            Cancelar
+                                        </app-button>
+                                    }
+
+                                    <app-button
+                                        variant="ghost"
+                                        size="sm"
+                                        iconLeft="history"
+                                        (clicked)="openDetail(appt)"
+                                    >
+                                        Historial
+                                    </app-button>
+                                </div>
+                            </div>
+
+                            <div
+                                class="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-slate-100 pt-3 text-xs text-slate-600"
+                            >
+                                <span
+                                    class="inline-flex items-center gap-1.5"
+                                >
+                                    <app-icon
+                                        name="calendar"
+                                        size="xs"
+                                    />
+                                    <span>{{
+                                        formatDateTime(appt.startAt)
+                                    }}</span>
+                                </span>
+                                <span
+                                    class="inline-flex items-center gap-1.5"
+                                >
+                                    <app-icon
+                                        name="clock"
+                                        size="xs"
+                                    />
+                                    <span
+                                        >{{
+                                            appt.durationMinutes
+                                        }}
+                                        min</span
+                                    >
+                                </span>
+                                @if (appt.agency; as agency) {
+                                    <span
+                                        class="inline-flex items-center gap-1.5"
+                                    >
+                                        <app-icon
+                                            name="building"
+                                            size="xs"
+                                        />
+                                        <span>{{ agency.name }}</span>
+                                    </span>
+                                }
+                                @if (appt.vehicle; as vehicle) {
+                                    <span
+                                        class="inline-flex items-center gap-1.5"
+                                    >
+                                        <app-icon
+                                            name="car"
+                                            size="xs"
+                                        />
+                                        <span>
+                                            {{ vehicle.brand.name }}
+                                            {{ vehicle.model.name }}
+                                            ({{ vehicle.year.year }})
+                                            @if (
+                                                vehicle.licensePlate
+                                            ) {
+                                                ·
+                                                {{
+                                                    vehicle.licensePlate
+                                                }}
+                                            }
+                                            @if (vehicle.vin) {
+                                                · {{ vehicle.vin }}
+                                            }
+                                        </span>
+                                    </span>
+                                }
+                            </div>
+                        </article>
+                    }
+                </div>
+
+                @if (selectedDetail(); as detail) {
+                    <div class="lg:col-span-5">
+                        <app-appointment-detail-panel
+                            [appointment]="detail"
+                            [loading]="loadingDetail()"
+                            [closable]="true"
+                            (closed)="selectedDetail.set(null)"
+                        />
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    @if (rescheduleTarget(); as target) {
+        <app-reschedule-modal
+            [appointment]="target"
+            [submitting]="rescheduling()"
+            [errorMessage]="rescheduleError()"
+            (confirmed)="confirmReschedule($event)"
+            (closed)="closeReschedule()"
+        />
+    }
+
+    @if (cancelTarget(); as target) {
+        <app-cancel-modal
+            [appointment]="target"
+            [submitting]="cancelling()"
+            [errorMessage]="cancelError()"
+            (confirmed)="confirmCancel($event)"
+            (closed)="closeCancel()"
+        />
+    }
+</app-dashboard-layout-template>
