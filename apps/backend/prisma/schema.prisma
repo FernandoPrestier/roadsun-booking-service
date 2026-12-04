@@ -1,8 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -10,4 +5,417 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+// ======================================================
+// ENUMS
+// ======================================================
+
+enum SystemRole {
+  SUPER_ADMIN
+  EMPLOYEE
+}
+
+enum AgencyRole {
+  ADVISOR
+  AGENCY_ADMIN
+}
+
+enum AppointmentStatus {
+  PENDING
+  APPROVED
+  RESCHEDULED
+  CANCELLED
+  COMPLETED
+  REJECTED
+}
+
+enum AppointmentHistoryAction {
+  CREATED
+  APPROVED
+  RESCHEDULED
+  CANCELLED
+  REJECTED
+  COMPLETED
+}
+
+enum NotificationChannel {
+  EMAIL
+  SMS
+  IN_APP
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+enum WorkshopRequestStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+// ======================================================
+// ORGANIZATION
+// ======================================================
+
+model Agency {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique
+  address   String
+  timezone  String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  memberships  AgencyMembership[]
+  services     AgencyService[]
+  schedules    AgencySchedule[]
+  exceptions   AgencyScheduleException[]
+  startTime DateTime? @db.Time(0)
+  endTime   DateTime? @db.Time(0)
+  appointments ServiceAppointment[]
+
+  @@map("agencies")
+}
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  name         String
+  email        String     @unique
+  passwordHash String
+  systemRole   SystemRole @default(EMPLOYEE)
+  isActive     Boolean    @default(true)
+  createdAt    DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime   @updatedAt @db.Timestamptz(6)
+
+  memberships          AgencyMembership[]
+  assignedAppointments ServiceAppointment[] @relation("AppointmentAdvisor")
+  approvedAppointments ServiceAppointment[] @relation("AppointmentApprover")
+  historyEntries       AppointmentHistory[] @relation("HistoryUser")
+  notifications        Notification[]
+
+  @@map("users")
+}
+
+model AgencyMembership {
+  id        String     @id @default(uuid()) @db.Uuid
+  userId    String     @db.Uuid
+  agencyId  String     @db.Uuid
+  role      AgencyRole
+  isActive  Boolean    @default(true)
+  createdAt DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime   @updatedAt @db.Timestamptz(6)
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  agency Agency @relation(fields: [agencyId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, agencyId])
+  @@index([agencyId, role, isActive])
+  @@map("agency_memberships")
+}
+
+// ======================================================
+// CUSTOMERS
+// ======================================================
+
+model Customer {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String
+  email        String   @unique
+  passwordHash String
+  phone        String
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(6)
+
+  vehicles       Vehicle[]
+  appointments   ServiceAppointment[]
+  historyEntries AppointmentHistory[] @relation("HistoryCustomer")
+  notifications  Notification[]
+
+  @@map("customers")
+}
+
+// ======================================================
+// VEHICLE CATALOGS
+// ======================================================
+
+model Brand {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  models   VehicleModel[]
+  vehicles Vehicle[]
+
+  @@map("brands")
+}
+
+model VehicleModel {
+  id        String   @id @default(uuid()) @db.Uuid
+  brandId   String   @db.Uuid
+  name      String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  brand    Brand     @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  vehicles Vehicle[]
+
+  @@unique([brandId, name])
+  @@unique([id, brandId])
+  @@map("vehicle_models")
+}
+
+model VehicleYear {
+  id        String   @id @default(uuid()) @db.Uuid
+  year      Int      @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  vehicles Vehicle[]
+
+  @@map("vehicle_years")
+}
+
+model Vehicle {
+  id           String   @id @default(uuid()) @db.Uuid
+  customerId   String   @db.Uuid
+  brandId      String   @db.Uuid
+  modelId      String   @db.Uuid
+  yearId       String   @db.Uuid
+  vin          String?  @unique
+  licensePlate String?  @unique
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(6)
+
+  customer Customer     @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  brand    Brand        @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  model    VehicleModel @relation(fields: [modelId, brandId], references: [id, brandId], onDelete: Restrict)
+  year     VehicleYear  @relation(fields: [yearId], references: [id], onDelete: Restrict)
+
+  appointments ServiceAppointment[]
+
+  @@unique([id, customerId])
+  @@index([customerId])
+  @@map("vehicles")
+}
+
+// ======================================================
+// SERVICES
+// ======================================================
+
+model Service {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  agencyServices AgencyService[]
+
+  @@map("services")
+}
+
+model AgencyService {
+  id                  String   @id @default(uuid()) @db.Uuid
+  agencyId            String   @db.Uuid
+  serviceId           String   @db.Uuid
+  durationMinutes     Int
+  slotIntervalMinutes Int
+  isActive            Boolean  @default(true)
+  createdAt           DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @db.Timestamptz(6)
+
+  agency       Agency               @relation(fields: [agencyId], references: [id], onDelete: Restrict)
+  service      Service              @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  appointments ServiceAppointment[]
+
+  @@unique([agencyId, serviceId])
+  @@unique([id, agencyId])
+  @@index([agencyId, isActive])
+  @@map("agency_services")
+}
+
+// ======================================================
+// AGENCY SCHEDULES
+// ======================================================
+
+model AgencySchedule {
+  id        String   @id @default(uuid()) @db.Uuid
+  agencyId  String   @db.Uuid
+  dayOfWeek Int
+  startTime DateTime @db.Time(0)
+  endTime   DateTime @db.Time(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  agency Agency @relation(fields: [agencyId], references: [id], onDelete: Restrict)
+
+  @@index([agencyId, dayOfWeek, isActive])
+  @@map("agency_schedules")
+}
+
+model AgencyScheduleException {
+  id        String    @id @default(uuid()) @db.Uuid
+  agencyId  String    @db.Uuid
+  date      DateTime  @db.Date
+  isClosed  Boolean   @default(true)
+  startTime DateTime? @db.Time(0)
+  endTime   DateTime? @db.Time(0)
+  reason    String?
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(6)
+
+  agency Agency @relation(fields: [agencyId], references: [id], onDelete: Restrict)
+
+  @@unique([agencyId, date])
+  @@map("agency_schedule_exceptions")
+}
+
+
+// ======================================================
+// APPOINTMENTS
+// ======================================================
+
+model ServiceAppointment {
+  id               String  @id @default(uuid()) @db.Uuid
+  agencyId         String  @db.Uuid
+  customerId       String  @db.Uuid
+  vehicleId        String  @db.Uuid
+  agencyServiceId  String  @db.Uuid
+  advisorId        String? @db.Uuid
+  approvedByUserId String? @db.Uuid
+
+  status AppointmentStatus @default(PENDING)
+
+  startAt DateTime @db.Timestamptz(6)
+  endAt   DateTime @db.Timestamptz(6)
+
+  durationMinutes     Int
+  serviceNameSnapshot String
+
+  idempotencyKey String @unique
+
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  agency        Agency        @relation(fields: [agencyId], references: [id], onDelete: Restrict)
+  customer      Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  vehicle       Vehicle       @relation(fields: [vehicleId, customerId], references: [id, customerId], onDelete: Restrict)
+  agencyService AgencyService @relation(fields: [agencyServiceId, agencyId], references: [id, agencyId], onDelete: Restrict)
+
+  advisor User? @relation("AppointmentAdvisor", fields: [advisorId], references: [id], onDelete: Restrict)
+
+  approvedBy User? @relation("AppointmentApprover", fields: [approvedByUserId], references: [id], onDelete: Restrict)
+
+  history          AppointmentHistory[]
+  notifications    Notification[]
+  workshopRequests WorkshopRequest[]
+
+  @@index([agencyId, status, startAt])
+  @@index([customerId, createdAt])
+  @@index([advisorId, startAt])
+  @@map("service_appointments")
+}
+
+// ======================================================
+// APPOINTMENT HISTORY
+// ======================================================
+
+model AppointmentHistory {
+  id                String                   @id @default(uuid()) @db.Uuid
+  appointmentId     String                   @db.Uuid
+  actorUserId       String?                  @db.Uuid
+  actorCustomerId   String?                  @db.Uuid
+  actorNameSnapshot String
+  action            AppointmentHistoryAction
+
+  previousValues Json?
+  newValues      Json?
+
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  appointment ServiceAppointment @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+
+  actorUser User? @relation("HistoryUser", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  actorCustomer Customer? @relation("HistoryCustomer", fields: [actorCustomerId], references: [id], onDelete: Restrict)
+
+  @@index([appointmentId, createdAt])
+  @@map("appointment_history")
+}
+
+// ======================================================
+// NOTIFICATIONS
+// ======================================================
+
+model Notification {
+  id            String  @id @default(uuid()) @db.Uuid
+  userId        String? @db.Uuid
+  customerId    String? @db.Uuid
+  appointmentId String? @db.Uuid
+
+  channel NotificationChannel
+  status  NotificationStatus  @default(PENDING)
+
+  subject String?
+  message String
+  payload Json?
+
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime? @db.Timestamptz(6)
+  sentAt        DateTime? @db.Timestamptz(6)
+  lastError     String?
+
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  user        User?               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  customer    Customer?           @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  appointment ServiceAppointment? @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+
+  @@index([status, nextAttemptAt])
+  @@index([appointmentId])
+  @@map("notifications")
+}
+
+// ======================================================
+// WORKSHOP INTEGRATION
+// ======================================================
+
+model WorkshopRequest {
+  id            String @id @default(uuid()) @db.Uuid
+  appointmentId String @db.Uuid
+
+  status WorkshopRequestStatus @default(PENDING)
+
+  requestPayload  Json?
+  responsePayload Json?
+
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime? @db.Timestamptz(6)
+  processedAt   DateTime? @db.Timestamptz(6)
+  lastError     String?
+
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  appointment ServiceAppointment @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+
+  @@index([status, nextAttemptAt])
+  @@index([appointmentId])
+  @@map("workshop_requests")
 }
