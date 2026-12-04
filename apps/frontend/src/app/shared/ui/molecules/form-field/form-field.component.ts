@@ -8,6 +8,9 @@ import {
     selector: 'app-form-field',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        class: 'block',
+    },
     template: `
         <div class="space-y-1.5">
             <label

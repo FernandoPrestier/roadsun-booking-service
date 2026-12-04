@@ -40,6 +40,9 @@ const SIZE_CLASSES: Record<AppButtonSize, string> = {
     standalone: true,
     imports: [AppIconComponent, AppSpinnerComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        '[class]': "fullWidth() ? 'block w-full' : 'inline-block'",
+    },
     template: `
         <button
             [type]="type()"

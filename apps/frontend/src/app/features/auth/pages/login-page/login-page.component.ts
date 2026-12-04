@@ -2,7 +2,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
     ChangeDetectionStrategy,
     Component,
-    computed,
     inject,
     OnInit,
     signal,
@@ -16,47 +15,6 @@ import { AppIconComponent } from '../../../../shared/ui/atoms/app-icon/app-icon.
 import { AlertBannerComponent } from '../../../../shared/ui/molecules/alert-banner/alert-banner.component';
 import { FormFieldComponent } from '../../../../shared/ui/molecules/form-field/form-field.component';
 import { AuthLayoutTemplateComponent } from '../../../../shared/ui/templates/auth-layout-template/auth-layout-template.component';
-
-interface DemoAccountOption {
-    label: string;
-    email: string;
-    accountType: AuthAccountType;
-}
-
-const DEMO_PASSWORD = 'RoadsunDemo2026!';
-
-const DEMO_ACCOUNTS: DemoAccountOption[] = [
-    {
-        label: 'Cliente Centro',
-        email: 'cliente.centro@roadsun.demo',
-        accountType: 'CUSTOMER',
-    },
-    {
-        label: 'Cliente Río',
-        email: 'cliente.rio@roadsun.demo',
-        accountType: 'CUSTOMER',
-    },
-    {
-        label: 'Cliente Otay',
-        email: 'cliente.otay@roadsun.demo',
-        accountType: 'CUSTOMER',
-    },
-    {
-        label: 'Asesor Centro',
-        email: 'centro@roadsun.demo',
-        accountType: 'USER',
-    },
-    {
-        label: 'Asesor Río',
-        email: 'rio@roadsun.demo',
-        accountType: 'USER',
-    },
-    {
-        label: 'Asesor Otay',
-        email: 'otay@roadsun.demo',
-        accountType: 'USER',
-    },
-];
 
 @Component({
     selector: 'app-login-page',
@@ -74,7 +32,7 @@ const DEMO_ACCOUNTS: DemoAccountOption[] = [
         <app-auth-layout-template
             subtitle="Inicia sesión para gestionar o agendar tu cita de servicio"
         >
-            <form class="space-y-5" (ngSubmit)="submit()">
+            <form class="space-y-5" autocomplete="off" (ngSubmit)="submit()">
                 <!-- Account type switch -->
                 <div class="space-y-1.5">
                     <span class="block text-sm font-medium text-slate-700">
@@ -136,7 +94,7 @@ const DEMO_ACCOUNTS: DemoAccountOption[] = [
                         id="login-email"
                         name="email"
                         type="email"
-                        autocomplete="email"
+                        autocomplete="off"
                         required
                         [ngModel]="email()"
                         (ngModelChange)="email.set($event)"
@@ -163,41 +121,18 @@ const DEMO_ACCOUNTS: DemoAccountOption[] = [
                     />
                 </app-form-field>
 
-                <app-button
-                    type="submit"
-                    variant="primary"
-                    size="lg"
-                    [fullWidth]="true"
-                    [loading]="submitting()"
-                >
-                    Ingresar a ROADSUN
-                </app-button>
-            </form>
-
-            <!-- 1-click Demo Credentials -->
-            <div class="mt-6 border-t border-slate-200 pt-5">
-                <p
-                    class="text-xs font-semibold uppercase tracking-wide text-slate-500"
-                >
-                    Acceso rápido demo ({{
-                        accountType() === 'CUSTOMER' ? 'Clientes' : 'Asesores'
-                    }})
-                </p>
-                <p class="mt-1 text-xs text-slate-500">
-                    Autocompleta correo y contraseña demo en 1 clic:
-                </p>
-                <div class="mt-3 flex flex-wrap gap-2">
-                    @for (demo of filteredDemoAccounts(); track demo.email) {
-                        <app-button
-                            variant="secondary"
-                            size="sm"
-                            (clicked)="fillDemo(demo)"
-                        >
-                            {{ demo.label }}
-                        </app-button>
-                    }
+                <div class="pt-2">
+                    <app-button
+                        type="submit"
+                        variant="primary"
+                        size="lg"
+                        [fullWidth]="true"
+                        [loading]="submitting()"
+                    >
+                        Ingresar a ROADSUN
+                    </app-button>
                 </div>
-            </div>
+            </form>
         </app-auth-layout-template>
     `,
 })
@@ -211,12 +146,6 @@ export class LoginPageComponent implements OnInit {
     protected readonly submitting = signal<boolean>(false);
     protected readonly errorMessage = signal<string | null>(null);
 
-    protected readonly filteredDemoAccounts = computed(() =>
-        DEMO_ACCOUNTS.filter(
-            (acc) => acc.accountType === this.accountType(),
-        ),
-    );
-
     ngOnInit(): void {
         if (this.auth.isAuthenticated()) {
             this.redirectByRole();
@@ -225,13 +154,6 @@ export class LoginPageComponent implements OnInit {
 
     protected selectRole(role: AuthAccountType): void {
         this.accountType.set(role);
-        this.errorMessage.set(null);
-    }
-
-    protected fillDemo(demo: DemoAccountOption): void {
-        this.accountType.set(demo.accountType);
-        this.email.set(demo.email);
-        this.password.set(DEMO_PASSWORD);
         this.errorMessage.set(null);
     }
 
